@@ -15,8 +15,8 @@
 
 ### 1. Clone Repository
 ```bash
-git clone https://github.com/Unlimited-Lawal/redagent-phase1-workflow.git
-cd redagent-phase1-workflow
+git clone https://github.com/Unlimited-Lawal/marketing-automation-phase1-workflow.git
+cd marketing-automation-phase1-workflow
 ```
 
 ### 2. Import Workflow into n8n

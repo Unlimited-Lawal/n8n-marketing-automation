@@ -1,6 +1,6 @@
-# RedAgent Phase 1 - Intake & Seed Expansion Workflow
+# Marketing Automation Phase 1 - Intake & Seed Expansion Workflow
 
-Complete n8n workflow for Phase 1 of the RedAgent system, handling business profile collection, founder profiling, competitor input, workflow initialization, and seed expansion.
+Complete n8n workflow for Phase 1 of the Marketing Automation system, handling business profile collection, founder profiling, competitor input, workflow initialization, and seed expansion.
 
 ## Overview
 
@@ -265,7 +265,7 @@ Success Output
 
 ## License
 
-Proprietary - RedAgent System
+Proprietary - Marketing Automation System
 
 ## Support
 
