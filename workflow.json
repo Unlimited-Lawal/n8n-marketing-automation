@@ -1,0 +1,827 @@
+{
+  "updatedAt": "2025-12-09T08:45:49.044Z",
+  "createdAt": "2025-12-07T23:34:30.454Z",
+  "id": "XKGJAcwr9kjhuoqw",
+  "name": "Step 1.1-1.4 - Intake & Workflow Initialization",
+  "description": null,
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "1",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        256,
+        304
+      ],
+      "webhookId": "99282441-70f8-4ad2-ac86-a67d2bb90bed"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract page_id from chat message\nconst message = $input.first().json.chatInput || '';\nconst page_id = message.trim();\n\nif (!page_id) {\n  throw new Error('Notion page ID is required. Please send the page ID as a message.');\n}\n\nreturn { page_id: page_id };"
+      },
+      "id": "2",
+      "name": "Extract Page ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        480,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "get",
+        "pageId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.chatInput }}",
+          "__regex": "^([0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12})"
+        },
+        "simple": false
+      },
+      "id": "3",
+      "name": "Get a database page",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        656,
+        304
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "fPC1nAbJRRDOYS93",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const props = $input.first().json.properties;\nconst business_profile = {\n  name: props[\"Name\"]?.title?.[0]?.plain_text || \"\",\n  problem_solved: props[\"Problem Statement\"]?.rich_text?.map(t => t.plain_text).join(\"\") || \"\",\n  target_customer: props[\"Target Customer\"]?.rich_text?.map(t => t.plain_text).join(\"\") || \"\",\n  description: props[\"Description\"]?.rich_text?.map(t => t.plain_text).join(\"\") || \"\",\n  one_line_description: props[\"Best One-Line Industry Description\"]?.rich_text?.map(t => t.plain_text).join(\"\") || \"\",\n  industry_positioning: props[\"Most Accurate Industry Positioning\"]?.rich_text?.map(t => t.plain_text).join(\"\") || \"\",\n  industry_primary: props[\"Industry Classification (Primary)\"]?.select?.name || \"\",\n  industry_secondary: props[\"Industry Classification (Secondary)\"]?.select?.name || \"\",\n  industry_vertical: props[\"Industry Classification Vertical\"]?.select?.name || \"\",\n  industry_category: props[\"Industry Classification Category\"]?.select?.name || \"\",\n  primary_goal: props[\"Primary Goal\"]?.select?.name || \"\",\n  business_stage: props[\"Business Stage\"]?.select?.name || \"\",\n  product_status: props[\"Product Status\"]?.select?.name || \"\",\n  pricing: props[\"Pricing\"]?.rich_text?.map(t => t.plain_text).join(\"\") || \"\",\n  website: props[\"Website\"]?.url || \"\",\n  ethical_constraints: props[\"Ethical Constraints\"]?.rich_text?.map(t => t.plain_text).join(\"\") || \"\",\n  channels_to_avoid: props[\"Channels to Avoid\"]?.multi_select?.map(s => s.name) || [],\n  brand_guidelines: props[\"Brand Guidelines\"]?.rich_text?.map(t => t.plain_text).join(\"\") || \"\",\n  notion_page_id: $input.item.json.id,\n  notion_url: $input.item.json.url,\n  strategy_page_id: props[\"Notion Strategy Page ID\"]?.rich_text?.map(t => t.plain_text).join(\"\") || \"\"\n};\nreturn { business_profile, raw_notion_page: $input.item.json };"
+      },
+      "id": "4",
+      "name": "Extract Business Properties",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        864,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract founder properties from the same Notion page\nconst props = $input.item.json.raw_notion_page.properties;\nconst founder_profile = {\n  // Skills & Capacity\n  skills: props[\"Founder Skills\"]?.multi_select?.map(s => s.name) || [],\n  hours_per_week: props[\"Founder Hours Per Week\"]?.number || 10,\n  monthly_budget: props[\"Monthly Budget\"]?.select?.name || \"\\$0\",\n  // Network & Presence\n  network: props[\"Founder Network\"]?.rich_text?.map(t => t.plain_text).join(\"\") || \"\",\n  social_handles: props[\"Social Handles\"]?.rich_text?.map(t => t.plain_text).join(\"\") || \"\",\n  // Preferences & Tolerance\n  risk_tolerance: props[\"Founder Risk Tolerance\"]?.select?.name || \"Medium\",\n  personal_brand_preference: props[\"Founder Personal Brand Preference\"]?.select?.name || \"\",\n  // Context & History\n  timeline: props[\"Timeline\"]?.select?.name || \"\",\n  previous_attempts: props[\"Previous Attempts\"]?.rich_text?.map(t => t.plain_text).join(\"\") || \"\",\n  customer_conversations: props[\"Customer Conversations\"]?.rich_text?.map(t => t.plain_text).join(\"\") || \"\"\n};\nreturn { business_profile: $input.item.json.business_profile, founder_profile, raw_notion_page: $input.item.json.raw_notion_page };"
+      },
+      "id": "5",
+      "name": "Extract Founder Properties",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        1056,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Derive constraints object for strategy generation\nconst fp = $input.item.json.founder_profile;\n\nfunction determineBudgetLevel(budget) {\n  if (!budget || budget === \"\\$0\") return \"bootstrapped\";\n  if (budget.includes(\"<\\$100\") || budget.includes(\"\\$100\")) return \"minimal\";\n  if (budget.includes(\"\\$500\")) return \"moderate\";\n  return \"bootstrapped\";\n}\n\nconst constraints = {\n  budget_level: determineBudgetLevel(fp.monthly_budget),\n  time_constrained: fp.hours_per_week < 10,\n  has_relevant_skills: fp.skills.some(s => [\"Marketing\", \"Sales\", \"Content\", \"Writing\"].includes(s)),\n  has_social_presence: fp.social_handles.length > 0,\n  risk_level: fp.risk_tolerance.toLowerCase(),\n  prefers_personal_brand: fp.personal_brand_preference === \"Personal Brand\",\n  has_prior_attempts: fp.previous_attempts.length > 0,\n  has_customer_insights: fp.customer_conversations.length > 0\n};\n\nreturn { business_profile: $input.item.json.business_profile, founder_profile: fp, constraints, raw_notion_page: $input.item.json.raw_notion_page };"
+      },
+      "id": "6",
+      "name": "Derive Constraints",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        1264,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Safely extract competitor data - all fields are optional\nconst props = $input.item.json.raw_notion_page?.properties || {};\n\nconst known_competitors = {\n  // Competitors multi-select\n  competitor_names: props[\"Competitors\"]?.multi_select?.map(s => s.name) || [],\n  // Competitor Notes rich text\n  competitor_notes: props[\"Competitor Notes\"]?.rich_text?.map(t => t.plain_text).join(\"\") || \"\",\n  // Competitor URLs (single URL field)\n  competitor_urls: props[\"Competitor URLs\"]?.url ? [props[\"Competitor URLs\"].url] : []\n};\n\n// Flag whether any competitor data was provided\nconst has_competitor_data = known_competitors.competitor_names.length > 0 || \n                            known_competitors.competitor_notes.length > 0 || \n                            known_competitors.competitor_urls.length > 0;\n\nreturn { \n  business_profile: $input.item.json.business_profile,\n  founder_profile: $input.item.json.founder_profile,\n  constraints: $input.item.json.constraints,\n  known_competitors, \n  has_competitor_data, \n  raw_notion_page: $input.item.json.raw_notion_page \n};"
+      },
+      "id": "7",
+      "name": "Extract Competitor Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        1456,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Always output consistent structure, even if empty\nconst competitor_input = {\n  provided_by_founder: $input.item.json.has_competitor_data,\n  // Map competitor names to structured objects\n  competitors: $input.item.json.known_competitors.competitor_names.map(name => ({\n    name: name,\n    source: \"founder_input\",\n    url: null, // URL field is separate, will be enriched in Phase 2.4\n    notes: \"\"\n  })),\n  // Include the single URL if provided (may relate to any/all competitors)\n  competitor_urls: $input.item.json.known_competitors.competitor_urls,\n  // Raw notes from founder\n  founder_notes: $input.item.json.known_competitors.competitor_notes\n};\n\nreturn { \n  business_profile: $input.item.json.business_profile,\n  founder_profile: $input.item.json.founder_profile,\n  constraints: $input.item.json.constraints,\n  competitor_input, \n  raw_notion_page: $input.item.json.raw_notion_page \n};"
+      },
+      "id": "8",
+      "name": "Structure Competitor Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        1664,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const errors = [];\nconst bp = $input.item.json.business_profile;\nif (!bp.name || bp.name.trim().length === 0) {\n  errors.push(\"Name is required\");\n}\nif (!bp.problem_solved || bp.problem_solved.length < 20) {\n  errors.push(\"Problem Solved must be at least 20 characters\");\n}\nif (!bp.target_customer || bp.target_customer.length < 10) {\n  errors.push(\"Target Customer must be at least 10 characters\");\n}\nif (errors.length > 0) {\n  throw new Error(\"Validation failed: \" + errors.join(\"; \"));\n}\nreturn {\n  business_profile: bp,\n  founder_profile: $input.item.json.founder_profile,\n  constraints: $input.item.json.constraints,\n  competitor_input: $input.item.json.competitor_input,\n  metadata: {\n    extracted_at: new Date().toISOString(),\n    source: \"notion_intake_database\"\n  }\n};"
+      },
+      "id": "9",
+      "name": "Validate Required Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        1856,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Compile intake_bundle from Steps 1.1-1.3\nconst intake_bundle = {\n  // From Step 1.1\n  business_profile: $input.item.json.business_profile,\n  // From Step 1.2\n  founder_profile: $input.item.json.founder_profile,\n  constraints: $input.item.json.constraints,\n  // From Step 1.3 (may be empty)\n  competitor_input: $input.item.json.competitor_input,\n  // Metadata\n  metadata: {\n    collected_at: new Date().toISOString(),\n    source: \"notion_intake_database\",\n    notion_page_id: $input.item.json.business_profile.notion_page_id\n  }\n};\n\nreturn { intake_bundle };"
+      },
+      "id": "10",
+      "name": "Compile intake_bundle",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        2064,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO businesses (id, name, description, problem_statement, notion_page_id) VALUES (gen_random_uuid(), '{{ $json.intake_bundle.business_profile.name }}', '{{ $json.intake_bundle.business_profile.description }}', '{{ $json.intake_bundle.business_profile.problem_solved }}', '{{ $json.intake_bundle.business_profile.notion_page_id }}') ON CONFLICT (notion_page_id) DO UPDATE SET name = EXCLUDED.name, problem_statement = EXCLUDED.problem_statement, updated_at = NOW() RETURNING id",
+        "options": {}
+      },
+      "id": "11",
+      "name": "Create/Update Business Record",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        2256,
+        304
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "g39tDFTyzFITYqoC",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO workflow_runs (id, business_id, current_phase, cycle_number, status, context_bundle, started_at) VALUES (gen_random_uuid(), '{{ $node[\"Create/Update Business Record\"].json[0].id }}', 'INTAKE_COMPLETE', 1, 'running', '{{ JSON.stringify($json.intake_bundle) }}'::jsonb, NOW()) RETURNING id, business_id",
+        "options": {}
+      },
+      "id": "12",
+      "name": "Create workflow_run Record",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        2464,
+        304
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "g39tDFTyzFITYqoC",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $credentials.telegramBot.chatId }}\n",
+        "text": "\ud83d\ude80 First Customer Workflow Started!\n\nBusiness: {{ $json.intake_bundle.business_profile.name }}\nTarget: {{ $json.intake_bundle.business_profile.target_customer.substring(0, 50) }}\nStage: {{ $json.intake_bundle.business_profile.business_stage }}\n\n\u2705 Phase 1 (Intake) Complete\n\ud83d\udd04 Phase 2 (Research) Starting now...\n\nEstimated time: 10-20 minutes\nI'll notify you when research is ready for review.",
+        "additionalFields": {}
+      },
+      "id": "13",
+      "name": "Send Telegram Notification",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        2656,
+        304
+      ],
+      "webhookId": "799d2d79-77cc-4688-9b5c-369ac74c4e1f",
+      "credentials": {
+        "telegramApi": {
+          "id": "OqKKFPN7VFO5OPG3",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare output for Phase 1.5 with workflow_run_id\nreturn {\n  workflow_run_id: $input.item.json[0].id,\n  business_id: $input.item.json[0].business_id,\n  intake_bundle: $node[\"Compile intake_bundle\"].json.intake_bundle\n};"
+      },
+      "id": "14",
+      "name": "Prepare Phase 1.5 Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        2864,
+        304
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "15",
+      "name": "Success Output",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        5472,
+        496
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "16",
+      "name": "Error Handler",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2736,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Fetch intake_bundle from the current context (already available)\nconst intake_bundle = $node[\"Compile intake_bundle\"].json.intake_bundle;\nreturn { intake_bundle };"
+      },
+      "id": "17",
+      "name": "Extract intake_bundle for Step 1.5",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        3152,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Parse AI Agent response and extract keywords\nlet raw_keywords = [];\n\n// AI Agent returns text in output field\nconst ai_output = $input.item.json.output || $input.item.json.text || '';\n\n// Split by newlines and clean\nraw_keywords = ai_output\n  .split('\\n')\n  .map(line => line.trim())\n  .filter(line => line.length > 0 && !line.startsWith('-') && !line.startsWith('*'))\n  .map(line => line.replace(/^\\d+\\.\\s*/, '').trim());\n\nconst founder_keywords = $json.intake_bundle?.business_profile?.founder_suggested_keywords || [];\nconst all_keywords = [...founder_keywords, ...raw_keywords];\n\nconst cleaned = [];\nconst seen = new Set();\n\nfor (const keyword of all_keywords) {\n  const normalized = keyword.toLowerCase().trim();\n  if (!normalized || normalized.length < 3) continue;\n  if (seen.has(normalized)) continue;\n  \n  let isDuplicate = false;\n  for (const existing of cleaned) {\n    const existingNorm = existing.toLowerCase();\n    const similarity = calculateSimilarity(normalized, existingNorm);\n    if (similarity > 0.9) {\n      isDuplicate = true;\n      break;\n    }\n  }\n  \n  if (!isDuplicate) {\n    cleaned.push(keyword);\n    seen.add(normalized);\n  }\n}\n\nconst expanded_seed_keywords = cleaned.slice(0, 30);\n\nfunction calculateSimilarity(str1, str2) {\n  const longer = str1.length > str2.length ? str1 : str2;\n  const shorter = str1.length > str2.length ? str2 : str1;\n  if (longer.length === 0) return 1.0;\n  const editDistance = getEditDistance(longer, shorter);\n  return (longer.length - editDistance) / longer.length;\n}\n\nfunction getEditDistance(s1, s2) {\n  const costs = [];\n  for (let i = 0; i <= s1.length; i++) {\n    let lastValue = i;\n    for (let j = 0; j <= s2.length; j++) {\n      if (i === 0) {\n        costs[j] = j;\n      } else if (j > 0) {\n        let newValue = costs[j - 1];\n        if (s1.charAt(i - 1) !== s2.charAt(j - 1)) {\n          newValue = Math.min(Math.min(newValue, lastValue), costs[j]) + 1;\n        }\n        costs[j - 1] = lastValue;\n        lastValue = newValue;\n      }\n    }\n    if (i > 0) costs[s2.length] = lastValue;\n  }\n  return costs[s2.length];\n}\n\nreturn { expanded_seed_keywords, keyword_count: expanded_seed_keywords.length, intake_bundle: $json.intake_bundle };\n"
+      },
+      "id": "19",
+      "name": "Keyword Deduplication",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        3760,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://oauth.reddit.com/subreddits/search?q={{ $json.expanded_seed_keywords[0] }}&limit=10",
+        "authentication": "oAuth2",
+        "options": {}
+      },
+      "id": "20",
+      "name": "Reddit Subreddit Discovery (OAuth)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3968,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": [
+            {
+              "condition": "if",
+              "value1": "{{ $node[\"Reddit Subreddit Discovery (OAuth)\"].json.statusCode }}",
+              "value2": "200",
+              "operation": "notEqual"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "21",
+      "name": "Check Reddit Auth Status",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4224,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://serpapi.com/search?q=site:reddit.com+{{ $json.expanded_seed_keywords[0] }}&api_key={{ $env.SERPAPI_API_KEY }}&engine=google",
+        "options": {}
+      },
+      "id": "22",
+      "name": "Reddit Search via SerpApi (Fallback)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4224,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/customsearch/v1?q={{ $json.intake_bundle.business_profile.target_customer }}+forum&key={{ $env.GOOGLE_API_KEY }}&cx={{ $env.GOOGLE_CUSTOM_SEARCH_ID }}&num=10",
+        "options": {}
+      },
+      "id": "23",
+      "name": "Google Custom Search (Communities)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3968,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "let subreddits = [];\nconst reddit_data = $input.item.json;\n\nif (reddit_data.data && reddit_data.data.children) {\n  subreddits = reddit_data.data.children.map(child => ({\n    name: 'r/' + child.data.display_name,\n    subscribers: child.data.subscribers || 0,\n    description: child.data.public_description || '',\n    relevance_score: 8,\n    source: 'discovered'\n  })).filter(s => s.subscribers >= 1000);\n}\n\nreturn { subreddits };"
+      },
+      "id": "24",
+      "name": "Process Reddit Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        4480,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const google_data = $input.item.json;\nconst other_communities = [];\n\nif (google_data.items) {\n  for (const item of google_data.items) {\n    other_communities.push({\n      platform: 'forum',\n      name: item.title,\n      url: item.link,\n      snippet: item.snippet,\n      relevance_score: 7\n    });\n  }\n}\n\nreturn { other_communities };"
+      },
+      "id": "25",
+      "name": "Process Google Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        4704,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const keywords = $node[\"Keyword Deduplication\"].json.expanded_seed_keywords;\nconst top_keywords = keywords.slice(0, 5);\n\nconst twitter_search_config = {\n  search_queries: top_keywords,\n  accounts_to_check: [\"@industry_expert\", \"@thought_leader\"]\n};\n\nreturn { twitter_search_config };"
+      },
+      "id": "26",
+      "name": "Generate Twitter Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        4720,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const expanded_seed_keywords = $node[\"Keyword Deduplication\"].json.expanded_seed_keywords;\nconst subreddits = $node[\"Process Reddit Results\"].json.subreddits || [];\nconst other_communities = $node[\"Process Google Results\"].json.other_communities || [];\nconst twitter_search_config = $node[\"Generate Twitter Config\"].json.twitter_search_config;\nconst intake_bundle = $json.intake_bundle;\n\nconst founder_communities = intake_bundle?.business_profile?.founder_suggested_communities || [];\nconst founder_subreddits = founder_communities\n  .filter(c => c.startsWith('r/'))\n  .map(c => ({\n    name: c,\n    subscribers: 0,\n    relevance_score: 9,\n    source: 'founder_suggested'\n  }));\n\nconst all_subreddits = [...founder_subreddits, ...subreddits];\n\nconst research_seeds = {\n  expanded_seed_keywords,\n  seed_communities: {\n    subreddits: all_subreddits.slice(0, 20),\n    other_communities: other_communities.slice(0, 10),\n    twitter_search_config\n  },\n  ready_search_queries: expanded_seed_keywords.map(keyword => ({\n    platform: 'reddit',\n    query: keyword,\n    subreddits: all_subreddits.slice(0, 5).map(s => s.name)\n  })),\n  metadata: {\n    generated_at: new Date().toISOString(),\n    keyword_count: expanded_seed_keywords.length,\n    community_count: all_subreddits.length + other_communities.length,\n    execution_time_seconds: 0\n  }\n};\n\nreturn { research_seeds, intake_bundle };"
+      },
+      "id": "27",
+      "name": "Compile Research Seeds",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        4928,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE workflow_runs SET context_bundle = jsonb_set(context_bundle, '{research_seeds}', '{{ JSON.stringify($json.research_seeds) }}'::jsonb), current_phase = 'SEED_EXPANSION_COMPLETE' WHERE id = '{{ $json.workflow_run_id }}' RETURNING id",
+        "options": {}
+      },
+      "id": "28",
+      "name": "Update Postgres with Research Seeds",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        5152,
+        496
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "g39tDFTyzFITYqoC",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "You are an expert in market research and customer discovery.\n\nBased on the following business information, generate 10-15 highly relevant search keywords and phrases that would help discover potential customers, communities, and competitors:\n\nProblem: {{ $json.intake_bundle.business_profile.problem_solved }}\nTarget Customer: {{ $json.intake_bundle.business_profile.target_customer }}\n\nGenerate keywords that are:\n- Specific to the problem and customer\n- Searchable on Reddit, Google, and Twitter\n- Varied in specificity (broad and narrow terms)\n- Include both direct and tangential searches\n\nReturn ONLY the keywords, one per line, without numbering or bullets.",
+        "sourceForPrompt": "define",
+        "chatModel": "gpt-4-1-mini",
+        "options": {
+          "temperature": 0.7
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        3376,
+        304
+      ],
+      "id": "0b43c3a1-15c7-426b-a53a-73763cbf74cc",
+      "name": "AI Keyword Expansion"
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Extract Page ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Page ID": {
+      "main": [
+        [
+          {
+            "node": "Get a database page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a database page": {
+      "main": [
+        [
+          {
+            "node": "Extract Business Properties",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Business Properties": {
+      "main": [
+        [
+          {
+            "node": "Extract Founder Properties",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Founder Properties": {
+      "main": [
+        [
+          {
+            "node": "Derive Constraints",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Derive Constraints": {
+      "main": [
+        [
+          {
+            "node": "Extract Competitor Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Competitor Data": {
+      "main": [
+        [
+          {
+            "node": "Structure Competitor Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structure Competitor Input": {
+      "main": [
+        [
+          {
+            "node": "Validate Required Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Required Fields": {
+      "main": [
+        [
+          {
+            "node": "Compile intake_bundle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compile intake_bundle": {
+      "main": [
+        [
+          {
+            "node": "Create/Update Business Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create/Update Business Record": {
+      "main": [
+        [
+          {
+            "node": "Create workflow_run Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create workflow_run Record": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Telegram Notification": {
+      "main": [
+        [
+          {
+            "node": "Prepare Phase 1.5 Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Phase 1.5 Output": {
+      "main": [
+        [
+          {
+            "node": "Extract intake_bundle for Step 1.5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ],
+      "error": [
+        [
+          {
+            "node": "Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract intake_bundle for Step 1.5": {
+      "main": [
+        [
+          {
+            "node": "AI Keyword Expansion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keyword Deduplication": {
+      "main": [
+        [
+          {
+            "node": "Reddit Subreddit Discovery (OAuth)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Google Custom Search (Communities)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reddit Subreddit Discovery (OAuth)": {
+      "main": [
+        [
+          {
+            "node": "Check Reddit Auth Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Reddit Auth Status": {
+      "main": [
+        [
+          {
+            "node": "Process Reddit Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reddit Search via SerpApi (Fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reddit Search via SerpApi (Fallback)": {
+      "main": [
+        [
+          {
+            "node": "Process Reddit Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Custom Search (Communities)": {
+      "main": [
+        [
+          {
+            "node": "Process Google Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Reddit Results": {
+      "main": [
+        [
+          {
+            "node": "Generate Twitter Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Google Results": {
+      "main": [
+        [
+          {
+            "node": "Generate Twitter Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Twitter Config": {
+      "main": [
+        [
+          {
+            "node": "Compile Research Seeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compile Research Seeds": {
+      "main": [
+        [
+          {
+            "node": "Update Postgres with Research Seeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Postgres with Research Seeds": {
+      "main": [
+        [
+          {
+            "node": "Success Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ],
+      "error": [
+        [
+          {
+            "node": "Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Keyword Expansion": {
+      "main": [
+        [
+          {
+            "node": "Keyword Deduplication",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "pinData": {
+    "When chat message received": [
+      {
+        "json": {
+          "sessionId": "90695b69cf374f229c702704939a1cd2",
+          "action": "sendMessage",
+          "chatInput": "2bf02c2eb0fe80e4951beb756a392412"
+        }
+      }
+    ]
+  },
+  "versionId": "c880babb-2a23-4f3d-91d6-c75ff08e5978",
+  "activeVersionId": null,
+  "versionCounter": 40,
+  "triggerCount": 0,
+  "shared": [
+    {
+      "updatedAt": "2025-12-07T23:34:30.456Z",
+      "createdAt": "2025-12-07T23:34:30.456Z",
+      "role": "workflow:owner",
+      "workflowId": "XKGJAcwr9kjhuoqw",
+      "projectId": "ZTwIIVzDm7Mr9542",
+      "project": {
+        "updatedAt": "2025-11-09T18:07:26.105Z",
+        "createdAt": "2025-11-09T18:07:22.638Z",
+        "id": "ZTwIIVzDm7Mr9542",
+        "name": "Olamide   <tech@unlimitedlawal.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "projectRelations": [
+          {
+            "updatedAt": "2025-11-09T18:07:22.639Z",
+            "createdAt": "2025-11-09T18:07:22.639Z",
+            "userId": "b41ccefb-d127-4ca7-81e8-6b91f2bef55c",
+            "projectId": "ZTwIIVzDm7Mr9542",
+            "user": {
+              "updatedAt": "2025-12-09T08:15:17.000Z",
+              "createdAt": "2025-11-09T18:07:21.087Z",
+              "id": "b41ccefb-d127-4ca7-81e8-6b91f2bef55c",
+              "email": "tech@unlimitedlawal.com",
+              "firstName": "Olamide",
+              "lastName": " ",
+              "personalizationAnswers": null,
+              "settings": {
+                "userActivated": false,
+                "easyAIWorkflowOnboarded": true,
+                "userClaimedAiCredits": true
+              },
+              "disabled": false,
+              "mfaEnabled": false,
+              "lastActiveAt": "2025-12-09",
+              "isPending": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "tags": [],
+  "activeVersion": null
+}
